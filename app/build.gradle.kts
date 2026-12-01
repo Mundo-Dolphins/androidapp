@@ -30,6 +30,7 @@ if (isDetektTask) {
 android {
     namespace = "es.mundodolphins.app"
     compileSdk = 37
+    compileSdkMinor = 1
 
     defaultConfig {
         applicationId = "es.mundodolphins.app"
