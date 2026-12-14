@@ -58,6 +58,23 @@
     <string name="historical_draft_col_position">Posición</string>
     <string name="historical_draft_col_name">Nombre</string>
     <string name="historical_draft_col_university">Universidad</string>
+    <string name="historical_tabs_roster">Roster</string>
+    <string name="historical_roster_empty">No hay roster disponible para esta temporada.</string>
+    <string name="historical_roster_col_number">Número</string>
+    <string name="historical_roster_col_position">Posición</string>
+    <string name="historical_roster_col_name">Nombre</string>
+    <string name="historical_roster_col_age">Edad</string>
+    <string name="historical_roster_col_weight">Peso (Libras)</string>
+    <string name="historical_roster_col_height">Altura (Píes)</string>
+    <string name="historical_roster_col_college">Universidad</string>
+    <string name="historical_article_badge">Artículo</string>
+    <string name="historical_article_link_label">Artículo histórico</string>
+    <string name="historical_videos_badge">Vídeo</string>
+    <string name="historical_videos_link_label">Vídeos de la temporada</string>
+    <plurals name="historical_videos_count">
+        <item quantity="one">Ver recopilación de vídeos (%1$d vídeo)</item>
+        <item quantity="other">Ver recopilación de vídeos (%1$d vídeos)</item>
+    </plurals>
     <string name="historical_quarter_badge">Q%1$s</string>
     <string name="historical_compact_score">%1$s – %2$s</string>
     <string name="historical_result_team_score">%1$s %2$s</string>
