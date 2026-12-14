@@ -148,61 +148,11 @@ private fun SeasonDetailContent(
 
         when (SeasonTab.entries[selectedTab]) {
             SeasonTab.Summary -> {
-                val context = LocalContext.current
-                LazyColumn(
-                    modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    item {
-                        SeasonSummaryTable(overview = season.overview)
-                    }
-
-                    season.article?.let { article ->
-                        item(key = "season-article-link") {
-                            SeasonLinkCard(
-                                badge = stringResource(R.string.historical_article_badge),
-                                label = stringResource(R.string.historical_article_link_label),
-                                title = article.title,
-                                onClick = { context.openWebUrl(article.url) },
-                            )
-                        }
-                    }
-
-                    season.videos?.let { videos ->
-                        item(key = "season-videos-link") {
-                            SeasonLinkCard(
-                                badge = stringResource(R.string.historical_videos_badge),
-                                label = stringResource(R.string.historical_videos_link_label),
-                                title =
-                                    pluralStringResource(
-                                        R.plurals.historical_videos_count,
-                                        videos.count,
-                                        videos.count,
-                                    ),
-                                onClick = { context.openWebUrl(videos.url) },
-                            )
-                        }
-                    }
-                }
+                SeasonSummaryTab(season = season, modifier = Modifier.weight(1f))
             }
 
             SeasonTab.Roster -> {
-                Column(
-                    modifier =
-                        Modifier
-                            .weight(1f)
-                            .padding(16.dp),
-                ) {
-                    if (season.rosterPlayers.isEmpty()) {
-                        Text(
-                            text = stringResource(R.string.historical_roster_empty),
-                            color = TextMuted,
-                        )
-                    } else {
-                        RosterTable(players = season.rosterPlayers)
-                    }
-                }
+                SeasonRosterTab(season = season, modifier = Modifier.weight(1f))
             }
 
             SeasonTab.Stats -> {
@@ -293,6 +243,71 @@ private fun SeasonDetailContent(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SeasonSummaryTab(
+    season: HistoricalSeasonDetail,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    LazyColumn(
+        modifier = modifier,
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            SeasonSummaryTable(overview = season.overview)
+        }
+
+        season.article?.let { article ->
+            item(key = "season-article-link") {
+                SeasonLinkCard(
+                    badge = stringResource(R.string.historical_article_badge),
+                    label = stringResource(R.string.historical_article_link_label),
+                    title = article.title,
+                    onClick = { context.openWebUrl(article.url) },
+                )
+            }
+        }
+
+        season.videos?.let { videos ->
+            item(key = "season-videos-link") {
+                SeasonLinkCard(
+                    badge = stringResource(R.string.historical_videos_badge),
+                    label = stringResource(R.string.historical_videos_link_label),
+                    title =
+                        pluralStringResource(
+                            R.plurals.historical_videos_count,
+                            videos.count,
+                            videos.count,
+                        ),
+                    onClick = { context.openWebUrl(videos.url) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SeasonRosterTab(
+    season: HistoricalSeasonDetail,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier =
+            modifier
+                .padding(16.dp),
+    ) {
+        if (season.rosterPlayers.isEmpty()) {
+            Text(
+                text = stringResource(R.string.historical_roster_empty),
+                color = TextMuted,
+            )
+        } else {
+            RosterTable(players = season.rosterPlayers)
         }
     }
 }
