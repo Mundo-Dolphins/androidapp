@@ -97,6 +97,10 @@ class ApiContractParsingTest {
         val result: HistoricalSeasonResponse = gson.fromJson(json, HistoricalSeasonResponse::class.java)
         assertThat(result.sections).isNotEmpty()
         assertThat(result.sections).containsKey("QB")
+        assertThat(result.article).isNotNull()
+        assertThat(result.article?.url).isEqualTo("/historia/articulos/2024/")
+        assertThat(result.videos).isNotNull()
+        assertThat(result.videos?.count).isEqualTo(3)
     }
 
     @Test

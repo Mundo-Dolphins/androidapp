@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import es.mundodolphins.app.R
 import es.mundodolphins.app.models.historical.HistoricalDraftPlayer
+import es.mundodolphins.app.models.historical.HistoricalRosterPlayer
 import es.mundodolphins.app.models.historical.HistoricalStatsSection
 import es.mundodolphins.app.models.historical.HistoricalStatsTable
 import es.mundodolphins.app.ui.theme.TableBorder
@@ -145,6 +146,73 @@ fun DraftTable(
                 columns.forEach { column ->
                     Text(
                         text = player.valueFor(column).ifBlank { stringResource(R.string.historical_dash) },
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier =
+                            Modifier
+                                .width(cellWidth)
+                                .background(rowColor)
+                                .border(1.dp, TableBorder)
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+private data class RosterColumn(
+    val labelRes: Int,
+    val jsonKey: String,
+)
+
+private val ROSTER_COLUMNS =
+    listOf(
+        RosterColumn(R.string.historical_roster_col_number, "Número"),
+        RosterColumn(R.string.historical_roster_col_position, "Posición"),
+        RosterColumn(R.string.historical_roster_col_name, "Nombre"),
+        RosterColumn(R.string.historical_roster_col_age, "Edad"),
+        RosterColumn(R.string.historical_roster_col_weight, "Peso"),
+        RosterColumn(R.string.historical_roster_col_height, "Altura"),
+        RosterColumn(R.string.historical_roster_col_college, "Universidad"),
+    )
+
+@Composable
+fun RosterTable(
+    players: List<HistoricalRosterPlayer>,
+    modifier: Modifier = Modifier,
+) {
+    val cellWidth = 132.dp
+    val tableWidth = cellWidth * ROSTER_COLUMNS.size
+
+    Column(
+        modifier =
+            modifier
+                .horizontalScroll(rememberScrollState())
+                .border(1.dp, TableBorder),
+    ) {
+        Row(modifier = Modifier.width(tableWidth)) {
+            ROSTER_COLUMNS.forEach { column ->
+                Text(
+                    text = stringResource(column.labelRes),
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier =
+                        Modifier
+                            .width(cellWidth)
+                            .background(TealDark)
+                            .border(1.dp, TableBorder)
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                )
+            }
+        }
+
+        players.forEachIndexed { index, player ->
+            val rowColor = if (index % 2 == 0) MaterialTheme.colorScheme.surface else TealPale
+            Row(modifier = Modifier.width(tableWidth)) {
+                ROSTER_COLUMNS.forEach { column ->
+                    Text(
+                        text = player.valueFor(column.jsonKey).ifBlank { stringResource(R.string.historical_dash) },
                         style = MaterialTheme.typography.bodyMedium,
                         modifier =
                             Modifier

@@ -44,6 +44,80 @@ class HistoricalRepositoryTest {
         }
 
     @Test
+    fun `getSeasonDetail parses full overview with coordinators and extra keys`() =
+        runTest {
+            val repository = HistoricalRepository(FakeHistoricalService())
+
+            val seasonDetail = repository.getSeasonDetail(2024)
+            val overview = seasonDetail.overview
+
+            assertThat(overview.keys.toList())
+                .containsExactly(
+                    "División",
+                    "Récord",
+                    "Posición",
+                    "Puntos a favor",
+                    "Puntos en contra",
+                    "Head Coach",
+                    "General Manager",
+                    "Estadio",
+                    "Offensive Coordinator",
+                    "Defensive Coordinator",
+                    "W-l Esperado",
+                    "Esquema Ofensivo",
+                    "Alineación Defensiva",
+                ).inOrder()
+            assertThat(overview["División"]).isEqualTo("AFC Este")
+            assertThat(overview["Récord"]).isEqualTo("8-9")
+            assertThat(overview["W-l Esperado"]).isEqualTo("8-8.5")
+            assertThat(overview["General Manager"].orEmpty()).isNotEmpty()
+            assertThat(overview["Offensive Coordinator"]).isEqualTo("Frank Smith")
+            assertThat(overview["Defensive Coordinator"]).isEqualTo("Victor Jones")
+            assertThat(overview["Esquema Ofensivo"]).isEqualTo("Mortal Kombat")
+            assertThat(overview["Alineación Defensiva"]).isEqualTo("3-4")
+        }
+
+    @Test
+    fun `getSeasonDetail falls back general manager when missing`() =
+        runTest {
+            val repository = HistoricalRepository(FakeHistoricalService())
+
+            val seasonDetail = repository.getSeasonDetail(1999)
+
+            assertThat(seasonDetail.overview["General Manager"]).isEqualTo("Chris Grier")
+        }
+
+    @Test
+    fun `getSeasonDetail parses roster players`() =
+        runTest {
+            val repository = HistoricalRepository(FakeHistoricalService())
+
+            val seasonDetail = repository.getSeasonDetail(2024)
+
+            assertThat(seasonDetail.rosterPlayers).hasSize(1)
+            val player = seasonDetail.rosterPlayers.first()
+            assertThat(player.valueFor("Nombre")).isEqualTo("De'Von Achane")
+            assertThat(player.valueFor("Número")).isEqualTo("28")
+            assertThat(player.valueFor("Posición")).isEqualTo("RB")
+            assertThat(player.valueFor("Edad")).isEqualTo("23")
+            assertThat(player.valueFor("Universidad")).isEqualTo("Texas A&M")
+        }
+
+    @Test
+    fun `getSeasonDetail parses article and videos metadata`() =
+        runTest {
+            val repository = HistoricalRepository(FakeHistoricalService())
+
+            val seasonDetail = repository.getSeasonDetail(2024)
+
+            assertThat(seasonDetail.article).isNotNull()
+            assertThat(seasonDetail.article?.url).isEqualTo("/historia/articulos/2024/")
+            assertThat(seasonDetail.videos).isNotNull()
+            assertThat(seasonDetail.videos?.count).isEqualTo(3)
+            assertThat(seasonDetail.videos?.url).isEqualTo("/historia/2024/videos/")
+        }
+
+    @Test
     fun `getGame returns linescore scoring summary and game info`() =
         runTest {
             val repository = HistoricalRepository(FakeHistoricalService())
@@ -79,10 +153,20 @@ class HistoricalRepositoryTest {
         override suspend fun getHistoricalSeasons(): Response<HistoricalSeasonsResponse> =
             Response.success(gson.fromJson(SEASONS_JSON, HistoricalSeasonsResponse::class.java))
 
-        override suspend fun getHistoricalSeason(year: Int): Response<HistoricalSeasonResponse> =
-            Response.success(gson.fromJson(SEASON_JSON, HistoricalSeasonResponse::class.java))
+        override suspend fun getHistoricalSeason(year: Int): Response<HistoricalSeasonResponse> {
+            val json = if (year == 1999) SEASON_1999_JSON else SEASON_JSON
+            return Response.success(gson.fromJson(json, HistoricalSeasonResponse::class.java))
+        }
 
-        override suspend fun getHistoricalSeasonByUrl(url: String): Response<HistoricalSeasonResponse> = getHistoricalSeason(2024)
+        override suspend fun getHistoricalSeasonByUrl(url: String): Response<HistoricalSeasonResponse> {
+            val year =
+                SEASON_URL_YEAR_REGEX
+                    .find(url)
+                    ?.groupValues
+                    ?.get(1)
+                    ?.toIntOrNull() ?: 2024
+            return getHistoricalSeason(year)
+        }
 
         override suspend fun getHistoricalSeasonStats(year: Int): Response<HistoricalSeasonStatsResponse> =
             Response.success(gson.fromJson(STATS_JSON, HistoricalSeasonStatsResponse::class.java))
@@ -119,6 +203,8 @@ class HistoricalRepositoryTest {
     }
 
     private companion object {
+        val SEASON_URL_YEAR_REGEX = Regex("""(\d{4})""")
+
         const val SEASONS_JSON =
             """
             {
@@ -139,7 +225,43 @@ class HistoricalRepositoryTest {
         const val SEASON_JSON =
             """
             {
+              "year": 2024,
+              "title": "Temporada 2024",
+              "article": {
+                "title": "2024: El Año del Desmoronamiento Silencioso",
+                "url": "/historia/articulos/2024/"
+              },
+              "videos": {
+                "count": 3,
+                "url": "/historia/2024/videos/"
+              },
               "sections": {
+                "resumen": {
+                  "división": "AFC Este",
+                  "récord": "8-9",
+                  "w-l esperado": "8-8.5",
+                  "posición": "3 AFC Este",
+                  "puntos a favor": "397",
+                  "puntos en contra": "430",
+                  "head coach": "Mike McDaniel",
+                  "estadio": "Hard Rock Stadium",
+                  "offensive coordinator": "Frank Smith",
+                  "defensive coordinator": "Victor Jones",
+                  "esquema ofensivo": "Mortal Kombat",
+                  "alineación defensiva": "3-4",
+                  "training camp": ""
+                },
+                "roster": [
+                  {
+                    "Número": "28",
+                    "Posición": "RB",
+                    "Nombre": "De'Von Achane",
+                    "Edad": "23",
+                    "Peso": "191",
+                    "Altura": "5-9",
+                    "Universidad": "Texas A&M"
+                  }
+                ],
                 "jugadores seleccionados en el draft": [
                   {
                     "Nombre": "Jaylen Wright",
@@ -158,6 +280,21 @@ class HistoricalRepositoryTest {
                     "url": "/historia/stats/2024"
                   }
                 ]
+              }
+            }
+            """
+
+        const val SEASON_1999_JSON =
+            """
+            {
+              "year": 1999,
+              "title": "Temporada 1999",
+              "sections": {
+                "resumen": {
+                  "división": "AFC Este",
+                  "récord": "9-7",
+                  "head coach": "Jimmy Johnson"
+                }
               }
             }
             """

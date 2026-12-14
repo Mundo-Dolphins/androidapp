@@ -8,11 +8,14 @@ import es.mundodolphins.app.models.historical.HistoricalDraftPlayer
 import es.mundodolphins.app.models.historical.HistoricalGame
 import es.mundodolphins.app.models.historical.HistoricalGameResponse
 import es.mundodolphins.app.models.historical.HistoricalLineScoreRow
+import es.mundodolphins.app.models.historical.HistoricalRosterPlayer
 import es.mundodolphins.app.models.historical.HistoricalScoringPlay
+import es.mundodolphins.app.models.historical.HistoricalSeasonArticle
 import es.mundodolphins.app.models.historical.HistoricalSeasonDetail
 import es.mundodolphins.app.models.historical.HistoricalSeasonSummary
 import es.mundodolphins.app.models.historical.HistoricalSeasonSummaryResponse
 import es.mundodolphins.app.models.historical.HistoricalSeasonUrls
+import es.mundodolphins.app.models.historical.HistoricalSeasonVideos
 import es.mundodolphins.app.models.historical.HistoricalStatsSection
 import es.mundodolphins.app.models.historical.HistoricalStatsTable
 import retrofit2.HttpException
@@ -68,6 +71,15 @@ class HistoricalRepository
             val overview = parseSeasonOverview(seasonResponse.sections)
             val statsSections = parseStatsSections(loadStatsSections(urls.statsUrl(year)))
             val draftPlayers = parseDraftPlayers(seasonResponse.sections)
+            val rosterPlayers = parseRosterPlayers(seasonResponse.sections)
+            val article =
+                seasonResponse.article
+                    ?.takeIf { it.url.isNotBlank() }
+                    ?.let { HistoricalSeasonArticle(title = it.title, url = it.url) }
+            val videos =
+                seasonResponse.videos
+                    ?.takeIf { it.url.isNotBlank() }
+                    ?.let { HistoricalSeasonVideos(count = it.count, url = it.url) }
 
             return HistoricalSeasonDetail(
                 year = year,
@@ -75,7 +87,10 @@ class HistoricalRepository
                 overview = overview,
                 statsSections = statsSections,
                 draftPlayers = draftPlayers,
+                rosterPlayers = rosterPlayers,
                 games = games,
+                article = article,
+                videos = videos,
             ).also { detail ->
                 seasonDetailCache[year] = detail
             }
@@ -156,6 +171,16 @@ class HistoricalRepository
             }
         }
 
+        private fun parseRosterPlayers(sections: Map<String, JsonElement>): List<HistoricalRosterPlayer> {
+            val rosterSection = sections.findSection(SECTION_ROSTER)
+            val players = rosterSection?.asJsonArrayOrEmpty().orEmpty()
+
+            return players.mapNotNull { playerElement ->
+                val jsonObject = playerElement.asJsonObjectOrNull() ?: return@mapNotNull null
+                HistoricalRosterPlayer(columns = jsonObject.toLinkedStringMap())
+            }
+        }
+
         private suspend fun loadStatsSections(url: String): Map<String, JsonElement> =
             runCatching {
                 historicalService
@@ -223,35 +248,64 @@ class HistoricalRepository
             return columns.toList()
         }
 
+        /**
+         * Construye el resumen de la temporada mostrando la misma información que la web:
+         * primero las claves prioritarias (en el mismo orden que el partial
+         * `historia/season-summary.html`, incluyendo el fallback del General Manager)
+         * y después el resto de claves del JSON en su orden original, siempre que
+         * tengan valor.
+         */
         private fun parseSeasonOverview(sections: Map<String, JsonElement>): LinkedHashMap<String, String> {
-            val source =
-                sections
-                    .findSection(SECTION_SUMMARY)
-                    ?.asJsonObjectOrNull()
-                    ?.entrySet()
-                    ?.associate { (key, value) -> key.normalizeSectionKey() to value.asStringOrEmpty() }
-                    .orEmpty()
+            val source = sections.findSection(SECTION_SUMMARY)?.asJsonObjectOrNull() ?: return LinkedHashMap()
+            val normalizedValues =
+                source.entrySet().associate { (key, value) -> key.normalizeSectionKey() to value.asStringOrEmpty() }
 
-            fun pick(aliases: List<String>): String {
-                aliases.forEach { alias ->
-                    val value = source[alias.normalizeSectionKey()].orEmpty()
-                    if (value.isNotBlank()) return value
+            val consumedKeys = mutableSetOf<String>()
+            val result = LinkedHashMap<String, String>()
+
+            fun pick(
+                label: String,
+                aliases: List<String>,
+            ) {
+                for (alias in aliases) {
+                    val normalizedAlias = alias.normalizeSectionKey()
+                    val value = normalizedValues[normalizedAlias].orEmpty()
+                    if (value.isNotBlank()) {
+                        result[label] = value
+                        consumedKeys += normalizedAlias
+                        break
+                    }
                 }
-                return OVERVIEW_VALUE_FALLBACK
             }
 
-            return linkedMapOf(
-                OVERVIEW_DIVISION_LABEL to pick(OVERVIEW_DIVISION_ALIASES),
-                OVERVIEW_RECORD_LABEL to pick(OVERVIEW_RECORD_ALIASES),
-                OVERVIEW_POSITION_LABEL to pick(OVERVIEW_POSITION_ALIASES),
-                OVERVIEW_POINTS_FOR_LABEL to pick(OVERVIEW_POINTS_FOR_ALIASES),
-                OVERVIEW_POINTS_AGAINST_LABEL to pick(OVERVIEW_POINTS_AGAINST_ALIASES),
-                OVERVIEW_HEAD_COACH_LABEL to pick(OVERVIEW_HEAD_COACH_ALIASES),
-                OVERVIEW_GENERAL_MANAGER_LABEL to pick(OVERVIEW_GENERAL_MANAGER_ALIASES),
-                OVERVIEW_STADIUM_LABEL to pick(OVERVIEW_STADIUM_ALIASES),
-                OVERVIEW_TRAINING_CAMP_LABEL to pick(OVERVIEW_TRAINING_CAMP_ALIASES),
-                OVERVIEW_PRESIDENT_LABEL to pick(OVERVIEW_PRESIDENT_ALIASES),
-            )
+            pick(OVERVIEW_DIVISION_LABEL, OVERVIEW_DIVISION_ALIASES)
+            pick(OVERVIEW_RECORD_LABEL, OVERVIEW_RECORD_ALIASES)
+            pick(OVERVIEW_POSITION_LABEL, OVERVIEW_POSITION_ALIASES)
+            pick(OVERVIEW_POINTS_FOR_LABEL, OVERVIEW_POINTS_FOR_ALIASES)
+            pick(OVERVIEW_POINTS_AGAINST_LABEL, OVERVIEW_POINTS_AGAINST_ALIASES)
+            pick(OVERVIEW_HEAD_COACH_LABEL, OVERVIEW_HEAD_COACH_ALIASES)
+            pick(OVERVIEW_GENERAL_MANAGER_LABEL, OVERVIEW_GENERAL_MANAGER_ALIASES)
+            if (!result.containsKey(OVERVIEW_GENERAL_MANAGER_LABEL)) {
+                result[OVERVIEW_GENERAL_MANAGER_LABEL] = OVERVIEW_GENERAL_MANAGER_FALLBACK
+            }
+            pick(OVERVIEW_STADIUM_LABEL, OVERVIEW_STADIUM_ALIASES)
+            pick(OVERVIEW_TRAINING_CAMP_LABEL, OVERVIEW_TRAINING_CAMP_ALIASES)
+            pick(OVERVIEW_PRESIDENT_LABEL, OVERVIEW_PRESIDENT_ALIASES)
+            pick(OVERVIEW_OFFENSIVE_COORDINATOR_LABEL, OVERVIEW_OFFENSIVE_COORDINATOR_ALIASES)
+            pick(OVERVIEW_DEFENSIVE_COORDINATOR_LABEL, OVERVIEW_DEFENSIVE_COORDINATOR_ALIASES)
+            pick(OVERVIEW_RUN_GAME_COORDINATOR_LABEL, OVERVIEW_RUN_GAME_COORDINATOR_ALIASES)
+            pick(OVERVIEW_PASS_GAME_COORDINATOR_LABEL, OVERVIEW_PASS_GAME_COORDINATOR_ALIASES)
+            pick(OVERVIEW_SPECIAL_TEAMS_COORDINATOR_LABEL, OVERVIEW_SPECIAL_TEAMS_COORDINATOR_ALIASES)
+
+            source.entrySet().forEach { (key, value) ->
+                val normalizedKey = key.normalizeSectionKey()
+                val stringValue = value.asStringOrEmpty()
+                if (stringValue.isNotBlank() && !consumedKeys.contains(normalizedKey)) {
+                    result[key.toDisplayTitle()] = stringValue
+                }
+            }
+
+            return result
         }
 
         private fun parseLinescore(linescoreElement: JsonElement?): List<HistoricalLineScoreRow> =
@@ -370,6 +424,7 @@ class HistoricalRepository
             const val SECTION_SCORING = "anotaciones"
             const val SECTION_GAME_INFO = "información del partido"
             const val SECTION_DRAFT = "jugadores seleccionados en el draft"
+            const val SECTION_ROSTER = "roster"
             const val SECTION_SUMMARY = "resumen"
             const val KEY_LINESCORE = "linescore"
             const val KEY_SCORING_SUMMARY = "scoring_summary"
@@ -391,7 +446,12 @@ class HistoricalRepository
             const val OVERVIEW_STADIUM_LABEL = "Estadio"
             const val OVERVIEW_TRAINING_CAMP_LABEL = "Training Camp"
             const val OVERVIEW_PRESIDENT_LABEL = "Presidente"
-            const val OVERVIEW_VALUE_FALLBACK = "—"
+            const val OVERVIEW_OFFENSIVE_COORDINATOR_LABEL = "Offensive Coordinator"
+            const val OVERVIEW_DEFENSIVE_COORDINATOR_LABEL = "Defensive Coordinator"
+            const val OVERVIEW_RUN_GAME_COORDINATOR_LABEL = "Def. Run Game Coordinator"
+            const val OVERVIEW_PASS_GAME_COORDINATOR_LABEL = "Pass Game Coordinator"
+            const val OVERVIEW_SPECIAL_TEAMS_COORDINATOR_LABEL = "Special Teams Coordinator"
+            const val OVERVIEW_GENERAL_MANAGER_FALLBACK = "Chris Grier"
             val OVERVIEW_DIVISION_ALIASES = listOf("división", "division")
             val OVERVIEW_RECORD_ALIASES = listOf("récord", "record", "rcord", "w-l esperado")
             val OVERVIEW_POSITION_ALIASES = listOf("posición", "posicion")
@@ -401,7 +461,12 @@ class HistoricalRepository
             val OVERVIEW_GENERAL_MANAGER_ALIASES = listOf("general manager", "chairman/managing general partner")
             val OVERVIEW_STADIUM_ALIASES = listOf("estadio")
             val OVERVIEW_TRAINING_CAMP_ALIASES = listOf("training camp")
-            val OVERVIEW_PRESIDENT_ALIASES = listOf("presidente", "chairman/managing general partner")
+            val OVERVIEW_PRESIDENT_ALIASES = listOf("presidente", "chairman/managing general partner", "owner/chairman")
+            val OVERVIEW_OFFENSIVE_COORDINATOR_ALIASES = listOf("offensive coordinator")
+            val OVERVIEW_DEFENSIVE_COORDINATOR_ALIASES = listOf("defensive coordinator")
+            val OVERVIEW_RUN_GAME_COORDINATOR_ALIASES = listOf("def run game coordinator")
+            val OVERVIEW_PASS_GAME_COORDINATOR_ALIASES = listOf("pass game coordinator")
+            val OVERVIEW_SPECIAL_TEAMS_COORDINATOR_ALIASES = listOf("special teams coordinator")
             const val HISTORICAL_EMPTY_RESPONSE_ERROR = "La respuesta del histórico llegó vacía"
             const val KEY_OVERTIME = "OT"
             const val OVERTIME_SORT_ORDER = 99

@@ -29,6 +29,24 @@ data class HistoricalSeasonUrlsResponse(
 data class HistoricalSeasonResponse(
     @SerializedName("sections")
     val sections: Map<String, JsonElement> = emptyMap(),
+    @SerializedName("article")
+    val article: HistoricalSeasonArticleResponse? = null,
+    @SerializedName("videos")
+    val videos: HistoricalSeasonVideosResponse? = null,
+)
+
+data class HistoricalSeasonArticleResponse(
+    @SerializedName("title")
+    val title: String = "",
+    @SerializedName("url")
+    val url: String = "",
+)
+
+data class HistoricalSeasonVideosResponse(
+    @SerializedName("count")
+    val count: Int = 0,
+    @SerializedName("url")
+    val url: String = "",
 )
 
 data class HistoricalSeasonStatsResponse(

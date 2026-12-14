@@ -18,8 +18,27 @@ data class HistoricalSeasonDetail(
     val overview: LinkedHashMap<String, String>,
     val statsSections: List<HistoricalStatsSection>,
     val draftPlayers: List<HistoricalDraftPlayer>,
+    val rosterPlayers: List<HistoricalRosterPlayer>,
     val games: List<HistoricalGame>,
+    val article: HistoricalSeasonArticle? = null,
+    val videos: HistoricalSeasonVideos? = null,
 )
+
+data class HistoricalSeasonArticle(
+    val title: String,
+    val url: String,
+)
+
+data class HistoricalSeasonVideos(
+    val count: Int,
+    val url: String,
+)
+
+data class HistoricalRosterPlayer(
+    val columns: LinkedHashMap<String, String>,
+) {
+    fun valueFor(column: String): String = columns[column].orEmpty()
+}
 
 data class HistoricalStatsSection(
     val title: String,
