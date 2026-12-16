@@ -46,7 +46,7 @@ hilt = "2.61"
 hiltNavigationCompose = "1.4.0"
 installReferrer = "2.2"
 jsonSchemaValidator = "3.0.9"
-jackson = "2.23.0"
+jackson = "2.23.1"
 
 [libraries]
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
