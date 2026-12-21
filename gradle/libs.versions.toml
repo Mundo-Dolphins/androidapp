@@ -2,7 +2,7 @@
 activityCompose = "1.13.0"
 agp = "9.5.3"
 assertjCore = "3.27.7"
-awaitilityKotlin = "4.4.0"
+awaitilityKotlin = "4.4.1"
 browser = "1.10.0"
 coilCompose = "3.7.0"
 coilNetworkOkhttp = "3.7.0"
